@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gameshow: Ai Là Triệu Phú - Live Lớp Học</title>
+    <!-- Firebase SDK (Compat v10 để chạy trực tiếp 1 file HTML không cần bundler) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <style>
+        :root {
+            --bg-color: #05051a;
+            --blue-light: #0088ff;
+            --blue-dark: #000033;
+            --blue-border: #00f3ff;
+            --gold: #ffca28;
+            --green: #28a745;
+            --red: #dc3545;
+            --text-main: #ffffff;
+            --panel-bg: rgba(0, 0, 51, 0.88);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #1a1a4a 0%, #05051a 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hidden { display: none !important; }
+
+        .action-btn {
+            padding: 13px 32px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: linear-gradient(180deg, #0088ff 0%, #0000cc 100%);
+            color: white;
+            border: 2px solid var(--blue-border);
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 18px rgba(0, 136, 255, 0.6);
+            transition: all 0.25s ease;
+            text-transform: uppercase;
+        }
+        .action-btn:hover:not(:disabled) {
+            transform: scale(1.04);
+            box-shadow: 0 0 28px #00f3ff;
+            background: linear-gradient(180deg, #00aaff 0%, #0000ff 100%);
+        }
+        .action-btn:disabled {
+            filter: grayscale(100%);
+            opacity: 0.5;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        .btn-gold {
+            background: linear-gradient(180deg, #ffca28 0%, #ff8f00 100%);
+            border-color: #ffe082;
+            color: #000;
+            box-shadow: 0 0 20px rgba(255, 202, 40, 0.5);
+        }
+        .btn-green {
+            background: linear-gradient(180deg, #28a745 0%, #1b7430 100%);
+            border-color: #5cd678;
+            box-shadow: 0 0 20px rgba(40, 167, 69, 0.5);
+        }
+        .btn-red {
+            background: linear-gradient(180deg, #dc3545 0%, #9b1c28 100%);
+            border-color: #ff7582;
+            box-shadow: 0 0 20px rgba(220, 53, 69, 0.5);
+        }
+
+        /* --- MÀN HÌNH CHỌN VAI TRÒ & ĐĂNG NHẬP --- */
+        #screen-role {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background: radial-gradient(circle at top, #111133 0%, #000011 100%);
+        }
+        .setup-panel {
+            background: linear-gradient(145deg, rgba(0,0,51,0.95), rgba(0,0,20,0.95));
+            border: 2px solid var(--blue-border);
+            border-radius: 20px;
+            padding: 35px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.85), inset 0 0 20px rgba(0, 136, 255, 0.5);
+            width: 100%;
+            max-width: 780px;
+        }
+        .setup-title-1 {
+            font-size: 1.2rem;
+            color: var(--blue-border);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px var(--blue-border);
+        }
+        .setup-title-2 {
+            font-size: 3.2rem;
+            color: var(--gold);
+            text-shadow: 0 0 20px var(--gold), 0 0 40px #ff8c00;
+            margin-bottom: 20px;
+            font-weight: 900;
+            letter-spacing: 2px;
+        }
+        .role-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .role-tab {
+            flex: 1;
+            max-width: 260px;
+            padding: 14px 20px;
+            border-radius: 14px;
+            border: 2px solid #2b4480;
+            background: rgba(0, 15, 60, 0.6);
+            color: #b0c4de;
+            font-size: 1.15rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+        .role-tab.active {
+            border-color: var(--gold);
+            background: linear-gradient(180deg, rgba(255, 202, 40, 0.25), rgba(0, 0, 51, 0.9));
+            color: var(--gold);
+            box-shadow: 0 0 20px rgba(255, 202, 40, 0.35);
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .input-row {
+            display: flex;
+            gap: 12px;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 13px 18px;
+            font-size: 1.15rem;
+            border-radius: 10px;
+            border: 1px solid var(--blue-border);
+            background: rgba(0,0,0,0.55);
+            color: white;
+            outline: none;
+            text-align: center;
+        }
+        .input-group input:focus {
+            box-shadow: 0 0 15px var(--blue-border);
+        }
+
+        .file-upload-label {
+            display: inline-block;
+            padding: 12px 26px;
+            background: rgba(255, 202, 40, 0.15);
+            border: 2px dashed var(--gold);
+            color: var(--gold);
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+        }
+        .file-upload-label:hover {
+            background: rgba(255, 202, 40, 0.35);
+            box-shadow: 0 0 15px var(--gold);
+        }
+        #file-input { display: none; }
+        #upload-status { margin-top: 10px; font-size: 1rem; font-weight: bold; min-height: 22px; }
+        .status-success { color: #4ade80; }
+        .status-error { color: #f87171; }
+
+        .conn-badge {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.92rem;
+            background: rgba(0, 243, 255, 0.12);
+            border: 1px solid var(--blue-border);
+            color: var(--blue-border);
+        }
+
+        /* --- MÀN HÌNH GIÁO VIÊN (TRÌNH CHIẾU & ĐIỀU KHIỂN) --- */
+        #screen-teacher {
+            width: 100%;
+            max-width: 1500px;
+            height: 100vh;
+            display: flex;
+            padding: 15px;
+            gap: 18px;
+        }
+        .teacher-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-y: auto;
+        }
+        .teacher-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 10, 50, 0.85);
+            border: 1px solid var(--blue-border);
+            border-radius: 12px;
+            padding: 10px 20px;
+            margin-bottom: 12px;
+        }
+        .room-pin-badge {
+            font-size: 1.3rem;
+            font-weight: 900;
+            color: var(--gold);
+            letter-spacing: 2px;
+        }
+        .studio-banner {
+            width: 100%;
+            height: 26vh;
+            min-height: 130px;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 2px solid var(--blue-border);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+            margin-bottom: 15px;
+            position: relative;
+        }
+        .studio-banner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 70%;
+        }
+        .studio-overlay-text {
+            position: absolute;
+            bottom: 10px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            background: rgba(0, 0, 30, 0.78);
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            font-weight: bold;
+        }
+
+        /* Lobby của Giáo viên */
+        .teacher-lobby-box {
+            flex: 1;
+            background: rgba(0, 10, 45, 0.88);
+            border: 2px solid var(--gold);
+            border-radius: 18px;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            text-align: center;
+        }
+        .big-pin-display {
+            font-size: 4.5rem;
+            font-weight: 900;
+            color: var(--gold);
+            letter-spacing: 10px;
+            text-shadow: 0 0 25px rgba(255, 202, 40, 0.8);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 35px;
+            border-radius: 16px;
+            border: 2px dashed var(--gold);
+            margin: 10px 0;
+        }
+        .student-chips {
+            width: 100%;
+            max-height: 240px;
+            overflow-y: auto;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+        }
+        .student-chip {
+            background: linear-gradient(90deg, #003380, #001a4d);
+            border: 1px solid var(--blue-border);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 1.05rem;
+            font-weight: bold;
+            animation: popIn 0.3s ease;
+        }
+        @keyframes popIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* Câu hỏi & Đáp án trên màn hình lớn */
+        .shape-box {
+            background: linear-gradient(180deg, rgba(0,0,102,0.92), rgba(0,0,51,0.92));
+            border: 2px solid var(--blue-border);
+            box-shadow: 0 0 15px rgba(0,243,255,0.28);
+            position: relative;
+            clip-path: polygon(3% 0%, 97% 0%, 100% 50%, 97% 100%, 3% 100%, 0% 50%);
+        }
+        .question-box {
+            padding: 22px 50px;
+            font-size: 1.65rem;
+            min-height: 105px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            line-height: 1.4;
+            margin-bottom: 18px;
+        }
+        .answers-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px 30px;
+            margin-bottom: 15px;
+        }
+        .answer-card {
+            padding: 16px 35px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s;
+        }
+        .answer-card.correct {
+            background: linear-gradient(180deg, #28a745, #1e7e34);
+            border-color: #5cd678;
+            box-shadow: 0 0 28px #28a745;
+        }
+        .answer-letter {
+            color: var(--gold);
+            font-weight: bold;
+            margin-right: 12px;
+        }
+        .answer-stat-pill {
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid var(--gold);
+            color: var(--gold);
+            padding: 3px 12px;
+            border-radius: 15px;
+            font-size: 1rem;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        /* Thanh điều khiển MC của Giáo viên */
+        .mc-control-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid var(--gold);
+            border-radius: 14px;
+            padding: 12px 20px;
+        }
+        .mc-status-text {
+            font-size: 1.15rem;
+            color: var(--blue-border);
+            font-weight: bold;
+        }
+        .mc-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Cột phải Giáo viên: Thang điểm + Top BXH */
+        .teacher-sidebar {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .sidebar-card {
+            background: #111b3d;
+            border: 2px solid #ff4d6d;
+            border-radius: 14px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+        .money-tree-list {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 3px;
+        }
+        .money-level {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 12px;
+            font-size: 0.98rem;
+            color: #a0b0c0;
+            border-radius: 7px;
+        }
+        .money-level.safe {
+            background: #1e293b;
+            color: var(--gold);
+            font-weight: bold;
+        }
+        .money-level.active {
+            background: linear-gradient(90deg, #ffca28, #ffb300);
+            color: #000;
+            font-weight: bold;
+        }
+        .money-level.passed {
+            color: #64748b;
+        }
+
+        /* --- MÀN HÌNH HỌC SINH (ĐIỆN THOẠI / MÁY RIÊNG) --- */
+        #screen-student {
+            width: 100%;
+            max-width: 650px;
+            min-height: 100vh;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .st-header {
+            background: rgba(0, 15, 60, 0.9);
+            border: 2px solid var(--blue-border);
+            border-radius: 14px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .st-money-badge {
+            background: rgba(255, 202, 40, 0.18);
+            border: 1px solid var(--gold);
+            color: var(--gold);
+            padding: 5px 12px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 1.05rem;
+        }
+        .st-center-card {
+            flex: 1;
+            margin: 15px 0;
+            background: rgba(0, 10, 45, 0.9);
+            border: 2px solid var(--blue-border);
+            border-radius: 18px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .st-question-preview {
+            font-size: 1.2rem;
+            line-height: 1.45;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 15px;
+            border-radius: 12px;
+            border-left: 4px solid var(--gold);
+            margin-bottom: 18px;
+        }
+        .st-options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .st-opt-btn {
+            width: 100%;
+            padding: 16px 20px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            text-align: left;
+            color: white;
+            background: linear-gradient(180deg, #003380, #001440);
+            border: 2px solid var(--blue-border);
+            border-radius: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            transition: all 0.2s;
+        }
+        .st-opt-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #0055cc, #002266);
+            box-shadow: 0 0 15px var(--blue-border);
+        }
+        .st-opt-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.75;
+        }
+        .st-opt-btn.chosen {
+            background: linear-gradient(180deg, #ff8c00, #cc5500);
+            border-color: #ffd54f;
+            box-shadow: 0 0 18px rgba(255, 140, 0, 0.7);
+            opacity: 1;
+        }
+        .st-opt-btn.correct {
+            background: linear-gradient(180deg, #28a745, #1e7e34);
+            border-color: #5cd678;
+            opacity: 1;
+        }
+        .st-opt-btn.wrong {
+            background: linear-gradient(180deg, #dc3545, #9b1c28);
+            border-color: #ff7582;
+            opacity: 1;
+        }
+        .st-opt-btn.eliminated {
+            visibility: hidden;
+        }
+
+        .st-lifelines {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .lifeline-btn {
+            padding: 8px 18px;
+            background: radial-gradient(circle, #000066, #000033);
+            border: 2px solid var(--blue-border);
+            border-radius: 25px;
+            color: white;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .lifeline-btn.used {
+            opacity: 0.3;
+            cursor: not-allowed;
+            filter: grayscale(100%);
+        }
+
+        .st-feedback-banner {
+            margin-top: 15px;
+            padding: 14px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 1.1rem;
+            line-height: 1.4;
+        }
+
+        /* --- MODALS --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.86);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s;
+            padding: 15px;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background: linear-gradient(180deg, #001133 0%, #000011 100%);
+            border: 2px solid var(--gold);
+            border-radius: 18px;
+            padding: 28px;
+            width: 100%;
+            max-width: 720px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(255, 202, 40, 0.35);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .explanation-box {
+            text-align: left;
+            font-size: 1.3rem;
+            line-height: 1.55;
+            color: #fff;
+            padding: 18px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 12px;
+            border-left: 5px solid var(--blue-border);
+            margin: 18px 0;
+        }
+        .ai-badge {
+            display: inline-block;
+            background: var(--gold);
+            color: #000;
+            font-size: 0.9rem;
+            font-weight: bold;
+            padding: 3px 10px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            margin-top: 12px;
+        }
+        th {
+            background: #1e293b;
+            padding: 12px 10px;
+            color: var(--gold);
+        }
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #334155;
+        }
+
+        @media (max-width: 960px) {
+            #screen-teacher { flex-direction: column; height: auto; }
+            .teacher-sidebar { width: 100%; }
+            .answers-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==========================================
+         1. MÀN HÌNH CHỌN VAI TRÒ (GIÁO VIÊN / HỌC SINH)
+         ========================================== -->
+    <div id="screen-role">
+        <div class="setup-panel">
+            <div class="setup-title-1">CHƯƠNG TRÌNH GAMESHOW LỚP HỌC</div>
+            <div class="setup-title-2">AI LÀ TRIỆU PHÚ</div>
+
+            <div class="role-tabs">
+                <button class="role-tab active" id="tab-student" onclick="switchRole('student')">🎓 HỌC SINH THAM GIA</button>
+                <button class="role-tab" id="tab-teacher" onclick="switchRole('teacher')">👩‍🏫 GIÁO VIÊN ĐIỀU KHIỂN</button>
+            </div>
+
+            <!-- FORM HỌC SINH -->
+            <div id="form-student">
+                <div class="input-group">
+                    <input type="text" id="st-room-code" placeholder="Nhập Mã phòng do Giáo viên chiếu (VD: 4829)..." maxlength="6" style="font-weight:bold; letter-spacing:3px; color:var(--gold);">
+                    <div class="input-row">
+                        <input type="text" id="st-name" placeholder="Nhập Họ và tên học sinh...">
+                        <input type="text" id="st-class" placeholder="Nhập Lớp (VD: 12A1)...">
+                    </div>
+                </div>
+                <button class="action-btn btn-gold" onclick="joinRoomAsStudent()">VÀO PHÒNG CHƠI 🚀</button>
+            </div>
+
+            <!-- FORM GIÁO VIÊN -->
+            <div id="form-teacher" class="hidden">
+                <div class="input-group">
+                    <div class="input-row">
+                        <input type="password" id="gv-pass" placeholder="Mật khẩu quản trị (mặc định: 12345)">
+                        <input type="text" id="gv-subject" placeholder="Tên chuyên đề / bài học...">
+                    </div>
+                </div>
+                <div style="margin: 15px 0;">
+                    <label for="file-input" class="file-upload-label">📁 Tải file câu hỏi (.docx, .txt, .html - đủ 15 câu)</label>
+                    <input type="file" id="file-input" accept=".docx,.txt,.html">
+                    <div id="upload-status"></div>
+                </div>
+                <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:15px;">
+                    <button class="action-btn" style="background:linear-gradient(180deg,#ff8c00,#cc5500); border-color:#ffa500;" onclick="openRules()">📋 LUẬT CHƠI</button>
+                    <button class="action-btn btn-green" onclick="createRoomAsTeacher()">🎬 TẠO PHÒNG & TRÌNH CHIẾU</button>
+                </div>
+            </div>
+
+            <div style="margin-top:12px; display:flex; flex-direction:column; align-items:center; gap:8px;">
+                <div class="conn-badge" id="connection-mode-badge" style="margin-top:0;">Đang kiểm tra kết nối máy chủ...</div>
+                <button type="button" onclick="openFirebaseConfigModal()" style="background:rgba(255,202,40,0.14); border:1px solid var(--gold); color:var(--gold); padding:6px 14px; border-radius:16px; font-size:0.9rem; font-weight:bold; cursor:pointer;">⚙️ Cấu hình Firebase / Đồng bộ máy khác</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         2. MÀN HÌNH GIÁO VIÊN (MÀN HÌNH LỚN + MC)
+         ========================================== -->
+    <div id="screen-teacher" class="hidden">
+        <div class="teacher-main">
+            <div>
+                <div class="teacher-topbar">
+                    <div class="room-pin-badge">🔑 MÃ PHÒNG: <span id="gv-room-pin">----</span></div>
+                    <div id="gv-subject-display" style="color:var(--blue-border); font-weight:bold;">Chuyên đề: ...</div>
+                    <div style="font-weight:bold;">👥 Sĩ số: <span id="gv-player-count" style="color:#4ade80;">0</span> HS</div>
+                </div>
+
+                <div class="studio-banner">
+                    <img src="ghế nóng.jpg" alt="Trường quay Ai là triệu phú" onerror="this.style.display='none'">
+                    <div class="studio-overlay-text">
+                        <span id="gv-q-counter">Phòng chờ người chơi</span>
+                        <span id="gv-q-level" style="color:var(--gold);">Sẵn sàng</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KHU VỰC PHÒNG CHỜ (LOBBY) -->
+            <div id="gv-lobby-area" class="teacher-lobby-box">
+                <div>
+                    <div style="font-size:1.3rem; color:var(--blue-border);">Học sinh mở link trò chơi trên máy riêng và nhập mã phòng:</div>
+                    <div class="big-pin-display" id="gv-big-pin">----</div>
+                </div>
+                <div class="student-chips" id="gv-student-list">
+                    <div style="color:#94a3b8; font-style:italic;">Đang chờ học sinh đăng nhập vào phòng...</div>
+                </div>
+                <button class="action-btn btn-gold" style="font-size:1.4rem; padding:16px 45px;" onclick="teacherStartGame()">▶ BẮT ĐẦU CÂU HỎI SỐ 1</button>
+            </div>
+
+            <!-- KHU VỰC CÂU HỎI ĐANG CHIẾU -->
+            <div id="gv-question-area" class="hidden">
+                <div class="shape-box question-box" id="gv-question-text">Đang tải câu hỏi...</div>
+                <div class="answers-grid">
+                    <div class="shape-box answer-card" id="gv-ans-0">
+                        <div><span class="answer-letter">A.</span><span class="ans-label"></span></div>
+                        <span class="answer-stat-pill hidden" id="gv-stat-0">0 HS</span>
+                    </div>
+                    <div class="shape-box answer-card" id="gv-ans-1">
+                        <div><span class="answer-letter">B.</span><span class="ans-label"></span></div>
+                        <span class="answer-stat-pill hidden" id="gv-stat-1">0 HS</span>
+                    </div>
+                    <div class="shape-box answer-card" id="gv-ans-2">
+                        <div><span class="answer-letter">C.</span><span class="ans-label"></span></div>
+                        <span class="answer-stat-pill hidden" id="gv-stat-2">0 HS</span>
+                    </div>
+                    <div class="shape-box answer-card" id="gv-ans-3">
+                        <div><span class="answer-letter">D.</span><span class="ans-label"></span></div>
+                        <span class="answer-stat-pill hidden" id="gv-stat-3">0 HS</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- THANH ĐIỀU KHIỂN CỦA GIÁO VIÊN -->
+            <div class="mc-control-bar" id="gv-control-bar">
+                <div class="mc-status-text" id="gv-mc-status">Đang ở phòng chờ...</div>
+                <div class="mc-buttons">
+                    <button class="action-btn btn-gold hidden" id="btn-reveal-answer" onclick="teacherRevealAndExplain()">✅ CHỐT ĐÁP ÁN & GIẢI THÍCH</button>
+                    <button class="action-btn btn-green hidden" id="btn-next-question" onclick="teacherNextQuestion()">CÂU TIẾP THEO ❯</button>
+                    <button class="action-btn" style="padding:10px 20px; font-size:1rem;" onclick="openTeacherLeaderboard()">🏆 BẢNG XẾP HẠNG</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: THANG ĐIỂM -->
+        <div class="teacher-sidebar">
+            <div class="sidebar-card" style="flex:1;">
+                <div style="text-align:center; color:var(--gold); font-weight:bold; font-size:1.2rem; padding-bottom:8px; border-bottom:1px solid #ff4d6d; margin-bottom:8px;">💰 THANG TIỀN THƯỞNG</div>
+                <div class="money-tree-list" id="gv-money-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         3. MÀN HÌNH HỌC SINH (ĐIỆN THOẠI / MÁY RIÊNG)
+         ========================================== -->
+    <div id="screen-student" class="hidden">
+        <div class="st-header">
+            <div>
+                <div style="font-weight:bold; font-size:1.1rem;" id="st-header-name">Học sinh</div>
+                <div style="font-size:0.9rem; color:var(--blue-border);" id="st-header-room">Phòng: ----</div>
+            </div>
+            <div class="st-money-badge" id="st-header-money">0 VNĐ</div>
+        </div>
+
+        <div class="st-center-card">
+            <!-- TRẠNG THÁI CHỜ -->
+            <div id="st-waiting-view" style="text-align:center;">
+                <div style="font-size:3rem; margin-bottom:12px;">⏳</div>
+                <h2 style="color:var(--gold); margin-bottom:10px;" id="st-wait-title">Đã vào phòng thành công!</h2>
+                <p style="color:#cbd5e1; font-size:1.1rem;" id="st-wait-desc">Hãy nhìn lên màn hình lớn và chờ Giáo viên bắt đầu câu hỏi...</p>
+            </div>
+
+            <!-- TRẠNG THÁI TRẢ LỜI CÂU HỎI -->
+            <div id="st-play-view" class="hidden">
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px; color:var(--blue-border); font-weight:bold;">
+                    <span id="st-q-num">Câu 1/15</span>
+                    <span id="st-q-reward" style="color:var(--gold);">Giá trị: 20,000 VNĐ</span>
+                </div>
+
+                <div class="st-lifelines">
+                    <button class="lifeline-btn" id="st-btn-5050" onclick="studentUse5050()">50:50</button>
+                    <button class="lifeline-btn" id="st-btn-hint" onclick="studentUseHint()">💡 Gợi ý</button>
+                </div>
+
+                <div class="st-question-preview" id="st-question-text">Nội dung câu hỏi...</div>
+
+                <div class="st-options-list">
+                    <button class="st-opt-btn" id="st-opt-0" onclick="studentSubmitAnswer(0)"><span class="answer-letter">A.</span><span class="opt-text"></span></button>
+                    <button class="st-opt-btn" id="st-opt-1" onclick="studentSubmitAnswer(1)"><span class="answer-letter">B.</span><span class="opt-text"></span></button>
+                    <button class="st-opt-btn" id="st-opt-2" onclick="studentSubmitAnswer(2)"><span class="answer-letter">C.</span><span class="opt-text"></span></button>
+                    <button class="st-opt-btn" id="st-opt-3" onclick="studentSubmitAnswer(3)"><span class="answer-letter">D.</span><span class="opt-text"></span></button>
+                </div>
+
+                <div class="st-feedback-banner hidden" id="st-feedback-banner"></div>
+            </div>
+
+            <!-- TRẠNG THÁI TỔNG KẾT CUỐI GAME -->
+            <div id="st-end-view" class="hidden" style="text-align:center;">
+                <div style="font-size:3.5rem; margin-bottom:10px;">🏆</div>
+                <h2 style="color:var(--gold); font-size:1.8rem; margin-bottom:10px;">HOÀN THÀNH 15 CÂU HỎI!</h2>
+                <p style="font-size:1.2rem; margin-bottom:8px;">Số câu đúng: <b style="color:#4ade80;" id="st-final-correct">0/15</b></p>
+                <p style="font-size:1.4rem; margin-bottom:18px;">Tổng tiền thưởng: <b style="color:var(--gold);" id="st-final-money">0 VNĐ</b></p>
+                <button class="action-btn btn-gold" onclick="openTeacherLeaderboard()">🏆 XEM BẢNG XẾP HẠNG LỚP</button>
+            </div>
+        </div>
+
+        <div style="text-align:center; font-size:0.9rem; color:#94a3b8;">
+            Trả lời sai không bị loại — tiếp tục chơi đủ 15 câu để tích lũy tiền thưởng!
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODALS: GIẢI THÍCH / BẢNG XẾP HẠNG / LUẬT CHƠI
+         ========================================== -->
+    <div class="modal-overlay" id="explanation-modal">
+        <div class="modal-content">
+            <h2 style="color:var(--gold); font-size:2rem; text-transform:uppercase;" id="modal-expl-title">ĐÁP ÁN & GIẢI THÍCH</h2>
+            <div class="explanation-box" id="modal-expl-body"></div>
+            <div style="display:flex; justify-content:center; gap:15px;">
+                <button class="action-btn" onclick="closeExplanationModal()">Đóng bảng giải thích</button>
+                <button class="action-btn btn-green hidden" id="modal-btn-next" onclick="closeExplanationModal(); teacherNextQuestion();">CÂU TIẾP THEO ❯</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="leaderboard-modal">
+        <div class="modal-content">
+            <h2 style="color:var(--gold); font-size:2rem;">🏆 BẢNG XẾP HẠNG LỚP HỌC</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hạng</th>
+                        <th>Họ và tên</th>
+                        <th>Lớp</th>
+                        <th>Câu đúng</th>
+                        <th>Tiền thưởng</th>
+                    </tr>
+                </thead>
+                <tbody id="lb-tbody"></tbody>
+            </table>
+            <button class="action-btn" style="margin-top:20px;" onclick="document.getElementById('leaderboard-modal').classList.remove('active')">ĐÓNG</button>
+        </div>
+    </div>
+
+        <div class="modal-overlay" id="firebase-config-modal">
+        <div class="modal-content" style="text-align:left; max-width:760px;">
+            <h2 style="color:var(--gold); text-align:center; margin-bottom:10px;">⚙️ CẤU HÌNH ĐỒNG BỘ NHIỀU MÁY (FIREBASE)</h2>
+            <p style="color:#cbd5e1; font-size:0.98rem; margin-bottom:12px;">
+                Dán đoạn <b>firebaseConfig</b> (hoặc JSON cấu hình Firebase Realtime Database) vào ô dưới đây rồi bấm <b>Lưu & Kết nối lại</b>. Cấu hình sẽ được lưu trên trình duyệt của bạn.
+            </p>
+            <textarea id="fb-config-input" rows="8" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--blue-border); background:#020817; color:#e2e8f0; font-family:Consolas, monospace; font-size:0.95rem;" placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "databaseURL": "https://...-default-rtdb.firebaseio.com",
+  "projectId": "..."
+}'></textarea>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap;">
+                <button class="action-btn" style="padding:10px 18px; font-size:0.95rem; background:linear-gradient(180deg,#475569,#1e293b); border-color:#94a3b8;" onclick="clearSavedFirebaseConfig()">Xóa cấu hình đã lưu</button>
+                <div style="display:flex; gap:10px;">
+                    <button class="action-btn" style="padding:10px 18px; font-size:0.95rem;" onclick="closeFirebaseConfigModal()">Đóng</button>
+                    <button class="action-btn btn-green" style="padding:10px 22px; font-size:0.95rem;" onclick="saveAndApplyFirebaseConfig()">💾 Lưu & Kết nối lại</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="rules-modal">
+        <div class="modal-content" style="text-align:left;">
+            <h2 style="color:var(--gold); text-align:center; margin-bottom:15px;">📋 LUẬT CHƠI CHẾ ĐỘ LỚP HỌC</h2>
+            <p style="margin-bottom:10px;">🔹 <b>Hình thức:</b> Giáo viên điều khiển từng câu hỏi trên màn hình lớn; học sinh đăng nhập bằng mã phòng trên máy cá nhân để chọn đáp án.</p>
+            <p style="margin-bottom:10px;">🔹 <b>Tích lũy tiền thưởng:</b> Gồm 15 câu hỏi tương ứng 15 mức tiền thưởng từ <b>20,000 VNĐ</b> đến <b>1,000,000,000 VNĐ</b>. Nếu trả lời sai ở một câu, học sinh <b>không bị loại</b> (vẫn giữ nguyên số tiền đã tích lũy và tiếp tục thi các câu tiếp theo).</p>
+            <p style="margin-bottom:15px;">🔹 <b>Chốt đáp án & Giải thích:</b> Sau khi học sinh chọn xong, Giáo viên bấm <b>Chốt đáp án & Giải thích</b> để hiển thị đáp án đúng và kiến thức mở rộng trên cả màn hình lớn lẫn máy học sinh.</p>
+            <div style="text-align:center;">
+                <button class="action-btn" onclick="document.getElementById('rules-modal').classList.remove('active')">ĐÃ HIỂU</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // BƯỚC CẤU HÌNH FIREBASE (DÁN CONFIG CỦA BẠN VÀO ĐÂY ĐỂ CHẠY NHIỀU MÁY QUA MẠNG)
+        // Nếu để trống apiKey, hệ thống tự chạy chế độ Mạng nội bộ / Giả lập nhiều tab!
+        // =========================================================================
+        // =========================================================================
+        // DÁN THÔNG SỐ FIREBASE REALTIME DATABASE CỦA BẠN VÀO ĐÂY
+        // (Bắt buộc có đủ apiKey và databaseURL để nhiều máy tính/điện thoại cùng vào)
+        // =========================================================================
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "PASTE_YOUR_API_KEY_HERE",
+            authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://PASTE_YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "PASTE_YOUR_PROJECT_ID",
+            storageBucket: "PASTE_YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "PASTE_YOUR_SENDER_ID",
+            appId: "PASTE_YOUR_APP_ID"
+        };
+
+        function loadSavedFirebaseConfig() {
+            try {
+                const raw = localStorage.getItem('altp_custom_firebase_config');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        const firebaseConfig = Object.assign({}, DEFAULT_FIREBASE_CONFIG, loadSavedFirebaseConfig() || {});
+
+        function isFirebaseConfigured(cfg) {
+            return Boolean(
+                cfg &&
+                cfg.apiKey &&
+                String(cfg.apiKey).trim() !== "" &&
+                !String(cfg.apiKey).includes("PASTE_YOUR_") &&
+                cfg.databaseURL &&
+                String(cfg.databaseURL).trim() !== "" &&
+                !String(cfg.databaseURL).includes("PASTE_YOUR_") &&
+                String(cfg.databaseURL).startsWith("https://")
+            );
+        }
+
+        function parseConfigText(rawText) {
+            const trimmed = String(rawText || "").trim();
+            if (!trimmed) return null;
+            try {
+                return JSON.parse(trimmed);
+            } catch (e) {}
+            // Hỗ trợ dán nguyên đoạn `const firebaseConfig = { ... };` hoặc object JS đơn giản
+            const objMatch = trimmed.match(/\{[\s\S]*\}/);
+            if (!objMatch) return null;
+            const jsonLike = objMatch[0]
+                .replace(/\/\/[^\n]*/g, '')
+                .replace(/([a-zA-Z0-9_]+)\s*:/g, '"$1":')
+                .replace(/'/g, '"')
+                .replace(/,\s*([}\]])/g, '$1');
+            return JSON.parse(jsonLike);
+        }
+
+        window.openFirebaseConfigModal = function() {
+            const currentCustom = loadSavedFirebaseConfig();
+            const initialText = currentCustom
+                ? JSON.stringify(currentCustom, null, 2)
+                : (isFirebaseConfigured(firebaseConfig) ? JSON.stringify(firebaseConfig, null, 2) : "");
+            document.getElementById('fb-config-input').value = initialText;
+            document.getElementById('firebase-config-modal').classList.add('active');
+        };
+
+        window.closeFirebaseConfigModal = function() {
+            document.getElementById('firebase-config-modal').classList.remove('active');
+        };
+
+        window.saveAndApplyFirebaseConfig = function() {
+            const raw = document.getElementById('fb-config-input').value;
+            try {
+                const parsed = parseConfigText(raw);
+                if (!isFirebaseConfigured(parsed)) {
+                    alert("Cấu hình chưa hợp lệ! Vui lòng kiểm tra đủ apiKey và databaseURL (bắt đầu bằng https://).");
+                    return;
+                }
+                localStorage.setItem('altp_custom_firebase_config', JSON.stringify(parsed));
+                location.reload();
+            } catch (err) {
+                alert("Không đọc được cấu hình: " + (err.message || err));
+            }
+        };
+
+        window.clearSavedFirebaseConfig = function() {
+            localStorage.removeItem('altp_custom_firebase_config');
+            location.reload();
+        };
+
+        // Âm thanh (nếu có file cùng thư mục sẽ tự phát)
+        const questionSound = new Audio('nhacch.mp3');
+        const correctSound = new Audio('đúng.mp3');
+        const wrongSound = new Audio('sai.mp3');
+        const winSound = new Audio('win.mp3');
+        [questionSound, correctSound, wrongSound, winSound].forEach(a => a.addEventListener('error', () => {}));
+        function playAudio(aud) {
+            try { aud.pause(); aud.currentTime = 0; let p = aud.play(); if (p) p.catch(() => {}); } catch (e) {}
+        }
+
+        // Giá trị tiền thưởng tích lũy từng câu (1 -> 15)
+        const stepRewards = [
+            20000, 50000, 100000, 200000, 500000,
+            1000000, 2000000, 5000000, 10000000, 20000000,
+            50000000, 100000000, 200000000, 500000000, 1000000000
+        ];
+        function formatMoney(num) {
+            return Number(num || 0).toLocaleString('en-US');
+        }
+
+        // =========================================================================
+        // KẾT NỐI ĐỒNG BỘ CHO WEB (FIREBASE REALTIME + DỰ PHÒNG TRÌNH DUYỆT)
+        // =========================================================================
+        let firebaseReady = false;
+        let firebaseInitError = "";
+        let db = null;
+        const localChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('altp_live_room_sync') : null;
+
+        try {
+            if (!isFirebaseConfigured(firebaseConfig)) {
+                firebaseInitError = "Chưa dán Firebase Config (đang dùng chế độ đồng bộ trình duyệt/mạng cục bộ).";
+            } else {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+                firebaseReady = true;
+            }
+        } catch (e) {
+            firebaseInitError = "Lỗi khởi tạo Firebase: " + (e.message || e);
+        }
+
+        const badgeEl = document.getElementById('connection-mode-badge');
+        if (firebaseReady) {
+            badgeEl.innerText = "🌐 Đã kết nối Firebase Realtime (Nhiều máy tính/điện thoại cùng vào qua Internet)";
+            badgeEl.style.borderColor = "#4ade80";
+            badgeEl.style.color = "#4ade80";
+        } else {
+            badgeEl.innerText = "💻 Chế độ Trình duyệt / Mạng cục bộ — " + firebaseInitError;
+            badgeEl.style.borderColor = "#ffca28";
+            badgeEl.style.color = "#ffca28";
+        }
+
+        function readLocalRoom(roomId) {
+            try {
+                const raw = localStorage.getItem('altp_room_' + roomId);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function writeLocalRoom(roomId, data) {
+            try {
+                localStorage.setItem('altp_room_' + roomId, JSON.stringify(data));
+                if (localChannel) localChannel.postMessage({ roomId: roomId, ts: Date.now() });
+            } catch (e) {
+                console.error("Lỗi ghi dữ liệu phòng:", e);
+            }
+        }
+
+        function makeSafePlayerKey(name, cls) {
+            const cleanName = String(name || "HS").trim();
+            const cleanClass = String(cls || "Lop").trim();
+            const raw = cleanName + "_" + cleanClass + "_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+            return raw.replace(/[^a-zA-Z0-9_-]/g, '_');
+        }
+
+        const RoomSync = {
+            setRoom(roomId, data) {
+                writeLocalRoom(roomId, data);
+                if (firebaseReady && db) {
+                    return db.ref('rooms/' + roomId).set(data).catch(err => {
+                        console.warn("Firebase setRoom fallback:", err);
+                    });
+                }
+                return Promise.resolve();
+            },
+            updateRoom(roomId, partial) {
+                const cur = readLocalRoom(roomId) || {};
+                Object.assign(cur, partial);
+                writeLocalRoom(roomId, cur);
+                if (firebaseReady && db) {
+                    return db.ref('rooms/' + roomId).update(partial).catch(err => {
+                        console.warn("Firebase updateRoom fallback:", err);
+                    });
+                }
+                return Promise.resolve();
+            },
+            getRoomOnce(roomId) {
+                const cleanCode = String(roomId || "").trim();
+                if (firebaseReady && db) {
+                    return db.ref('rooms/' + cleanCode).once('value')
+                        .then(snap => snap.val())
+                        .catch(err => {
+                            console.error("Lỗi đọc phòng từ Firebase:", err);
+                            return null;
+                        });
+                }
+                return Promise.resolve(readLocalRoom(cleanCode));
+            },
+            registerPlayer(roomId, playerId, playerObj) {
+                const cur = readLocalRoom(roomId) || { players: {} };
+                cur.players = cur.players || {};
+                cur.players[playerId] = playerObj;
+                writeLocalRoom(roomId, cur);
+                if (firebaseReady && db) {
+                    return db.ref('rooms/' + roomId + '/players/' + playerId).set(playerObj).catch(err => {
+                        console.warn("Firebase registerPlayer fallback:", err);
+                    });
+                }
+                return Promise.resolve();
+            },
+            submitAnswer(roomId, qIdx, playerId, ansIdx, rewardAmount) {
+                const cur = readLocalRoom(roomId);
+                if (cur && cur.questions && cur.questions[qIdx]) {
+                    cur.answers = cur.answers || {};
+                    cur.answers[qIdx] = cur.answers[qIdx] || {};
+                    if (cur.answers[qIdx][playerId] === undefined) {
+                        cur.answers[qIdx][playerId] = ansIdx;
+                        const isCorrect = (ansIdx === cur.questions[qIdx].answer);
+                        if (cur.players && cur.players[playerId]) {
+                            cur.players[playerId].correct = (cur.players[playerId].correct || 0) + (isCorrect ? 1 : 0);
+                            cur.players[playerId].money = (cur.players[playerId].money || 0) + (isCorrect ? rewardAmount : 0);
+                        }
+                        writeLocalRoom(roomId, cur);
+                    }
+                }
+
+                if (firebaseReady && db) {
+                    const ansRef = db.ref('rooms/' + roomId + '/answers/' + qIdx + '/' + playerId);
+                    const playerRef = db.ref('rooms/' + roomId + '/players/' + playerId);
+                    return ansRef.transaction(currentAns => {
+                        if (currentAns !== null && currentAns !== undefined) return;
+                        return ansIdx;
+                    }).then(txResult => {
+                        if (!txResult || !txResult.committed) return;
+                        return Promise.all([
+                            db.ref('rooms/' + roomId + '/questions/' + qIdx + '/answer').once('value'),
+                            playerRef.once('value')
+                        ]).then(([ansSnap, pSnap]) => {
+                            const correctIdx = ansSnap.val();
+                            const pData = pSnap.val() || { correct: 0, money: 0 };
+                            const isCorrect = (ansIdx === correctIdx);
+                            return playerRef.update({
+                                correct: (pData.correct || 0) + (isCorrect ? 1 : 0),
+                                money: (pData.money || 0) + (isCorrect ? rewardAmount : 0)
+                            });
+                        });
+                    }).catch(err => {
+                        console.warn("Firebase submitAnswer fallback:", err);
+                    });
+                }
+                return Promise.resolve();
+            },
+            listenRoom(roomId, callback) {
+                if (firebaseReady && db) {
+                    db.ref('rooms/' + roomId).on('value', snap => {
+                        const val = snap.val() || readLocalRoom(roomId);
+                        if (val) callback(val);
+                    });
+                }
+                const emitLocal = () => {
+                    const localData = readLocalRoom(roomId);
+                    if (localData) callback(localData);
+                };
+                window.addEventListener('storage', e => {
+                    if (e.key === 'altp_room_' + roomId) emitLocal();
+                });
+                if (localChannel) {
+                    localChannel.onmessage = e => {
+                        if (e.data && e.data.roomId === roomId) emitLocal();
+                    };
+                }
+                setInterval(emitLocal, 900);
+                emitLocal();
+            }
+        };
+
+        // =========================================================================
+        // XỬ LÝ TẢI FILE CÂU HỎI (.DOCX, .TXT, .HTML) GIỮ NGUYÊN LOGIC CHUẨN
+        // =========================================================================
+        let loadedQuestions = [];
+
+        function applyGDPT2018(text) {
+            const rules = [
+                { old: /etyl axetate/gi, new: "ethyl acetate" }, { old: /etyl axetat/gi, new: "ethyl acetate" },
+                { old: /brom(?!\w)/gi, new: "bromine" }, { old: /natri/gi, new: "sodium" },
+                { old: /kali/gi, new: "potassium" }, { old: /canxi/gi, new: "calcium" }, { old: /clo(?!\w)/gi, new: "chlorine" }
+            ];
+            let res = text;
+            rules.forEach(r => { res = res.replace(r.old, r.new); });
+            return res;
+        }
+
+        document.getElementById('file-input').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const statusEl = document.getElementById('upload-status');
+            statusEl.className = "";
+            statusEl.innerText = "Đang đọc dữ liệu câu hỏi...";
+            try {
+                let parsedQs = null;
+                if (file.name.endsWith('.docx')) parsedQs = await parseDocxAdvanced(file);
+                else parsedQs = extractQuestions(await file.text());
+
+                if (parsedQs && parsedQs.length === 15) {
+                    for (let i = 0; i < 15; i++) {
+                        parsedQs[i].level = (i < 5) ? "Dễ" : ((i < 10) ? "Trung bình" : "Khó");
+                    }
+                    loadedQuestions = parsedQs;
+                    statusEl.className = "status-success";
+                    statusEl.innerText = "✔ Đã nạp thành công 15 câu hỏi! Sẵn sàng tạo phòng.";
+                } else {
+                    statusEl.className = "status-error";
+                    statusEl.innerText = `File hiện có ${parsedQs ? parsedQs.length : 0} câu hỏi. Cần đúng 15 câu.`;
+                }
+            } catch (err) {
+                statusEl.className = "status-error";
+                statusEl.innerText = err.message || "Lỗi đọc file!";
+            }
+        });
+
+        async function parseDocxAdvanced(file) {
+            const buffer = await file.arrayBuffer();
+            const view = new DataView(buffer);
+            let offset = 0, xmlContent = "";
+            while (offset < buffer.byteLength - 4) {
+                if (view.getUint32(offset, true) !== 0x04034b50) { offset++; continue; }
+                const compMethod = view.getUint16(offset + 8, true);
+                const compSize = view.getUint32(offset + 18, true);
+                const nameLen = view.getUint16(offset + 26, true);
+                const extraLen = view.getUint16(offset + 28, true);
+                const nameOffset = offset + 30;
+                const fileName = new TextDecoder().decode(new Uint8Array(buffer, nameOffset, nameLen));
+                const dataOffset = nameOffset + nameLen + extraLen;
+
+                if (fileName === "word/document.xml") {
+                    const compressedData = new Uint8Array(buffer, dataOffset, compSize);
+                    if (compMethod === 8 && typeof DecompressionStream !== 'undefined') {
+                        const ds = new DecompressionStream('deflate-raw');
+                        const writer = ds.writable.getWriter();
+                        writer.write(compressedData);
+                        writer.close();
+                        xmlContent = await new Response(ds.readable).text();
+                    } else if (compMethod === 0) {
+                        xmlContent = new TextDecoder().decode(compressedData);
+                    } else {
+                        throw new Error("Trình duyệt không hỗ trợ giải nén file docx.");
+                    }
+                    break;
+                }
+                offset = dataOffset + compSize;
+            }
+            if (!xmlContent) throw new Error("Không tìm thấy nội dung trong file docx.");
+            return parseDocxXMLToQuestions(xmlContent);
+        }
+
+        function parseDocxXMLToQuestions(xmlStr) {
+            const xmlDoc = new DOMParser().parseFromString(xmlStr, "text/xml");
+            const paragraphs = xmlDoc.getElementsByTagName("w:p");
+            let fullTextBlocks = [];
+            for (let p of paragraphs) {
+                let pText = "";
+                for (let r of p.getElementsByTagName("w:r")) {
+                    let rText = "";
+                    for (let child of r.childNodes) {
+                        if (child.nodeName === "w:t") rText += child.textContent;
+                        else if (child.nodeName === "w:tab") rText += " \t ";
+                        else if (child.nodeName === "w:br") rText += "\n";
+                    }
+                    if (!rText) continue;
+                    let isMarked = false;
+                    const rPr = r.getElementsByTagName("w:rPr")[0];
+                    if (rPr) {
+                        const u = rPr.getElementsByTagName("w:u")[0];
+                        const highlight = rPr.getElementsByTagName("w:highlight")[0];
+                        const color = rPr.getElementsByTagName("w:color")[0];
+                        if (u && u.getAttribute("w:val") !== "none") isMarked = true;
+                        if (highlight && highlight.getAttribute("w:val") !== "none") isMarked = true;
+                        if (color && color.getAttribute("w:val") !== "000000" && color.getAttribute("w:val") !== "auto") isMarked = true;
+                        const vAlign = rPr.getElementsByTagName("w:vertAlign")[0];
+                        if (vAlign) {
+                            const val = vAlign.getAttribute("w:val");
+                            if (val === "subscript") rText = `<sub>${rText}</sub>`;
+                            if (val === "superscript") rText = `<sup>${rText}</sup>`;
+                        }
+                    }
+                    rText = rText.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/&lt;sub&gt;/g, '<sub>').replace(/&lt;\/sub&gt;/g, '</sub>')
+                        .replace(/&lt;sup&gt;/g, '<sup>').replace(/&lt;\/sup&gt;/g, '</sup>');
+                    if (isMarked && rText.trim() !== "") rText = `<m>${rText}</m>`;
+                    pText += rText;
+                }
+                pText = pText.replace(/<\/m>\s*<m>/g, ' ');
+                if (pText.trim() !== "") fullTextBlocks.push(pText.trim());
+            }
+
+            const questions = [];
+            let currentQ = null;
+            for (let blockText of fullTextBlocks) {
+                let text = blockText.replace(/(^|\s+)(<\/?m>)*[A-D](<\/?m>)*[\.\)](<\/?m>)*/g, m => '\n' + m.trim());
+                for (let line of text.split('\n')) {
+                    line = line.trim();
+                    if (!line) continue;
+                    let cleanLine = line.replace(/<\/?m>/g, '');
+                    if (/^Câu\s*\d+[\.:\s]/.test(cleanLine)) {
+                        if (currentQ && currentQ.optionsRaw.length >= 4) questions.push(finalizeQuestion(currentQ));
+                        if (questions.length >= 15) break;
+                        currentQ = { questionLine: cleanLine, optionsRaw: [], explanation: "", answer: -1 };
+                    } else if (/^[A-D][\.\)]/.test(cleanLine) && currentQ && currentQ.optionsRaw.length < 4) {
+                        currentQ.optionsRaw.push(line);
+                    } else if (currentQ && currentQ.optionsRaw.length === 0) {
+                        currentQ.questionLine += "<br>" + cleanLine;
+                    } else if (currentQ && currentQ.optionsRaw.length > 0) {
+                        currentQ.explanation += (currentQ.explanation ? "<br>" : "") + cleanLine;
+                    }
+                }
+            }
+            if (currentQ && currentQ.optionsRaw.length >= 4 && questions.length < 15) questions.push(finalizeQuestion(currentQ));
+
+            function finalizeQuestion(qObj) {
+                let bestAns = -1, maxScore = 0;
+                for (let i = 0; i < 4; i++) {
+                    let optRaw = qObj.optionsRaw[i];
+                    if (!optRaw) continue;
+                    let markedMatches = optRaw.match(/<m>(.*?)<\/m>/g);
+                    if (markedMatches) {
+                        let markedCharsCount = markedMatches.reduce((acc, val) => acc + val.replace(/<\/?m>/g, '').trim().length, 0);
+                        let score = 10 + markedCharsCount + (optRaw.indexOf('<m>') === 0 ? 100 : 0);
+                        if (score > maxScore) { maxScore = score; bestAns = i; }
+                    }
+                }
+                return {
+                    question: applyGDPT2018(qObj.questionLine.replace(/^Câu\s*\d+[\.:\s]*/i, '')),
+                    options: qObj.optionsRaw.slice(0, 4).map(opt => applyGDPT2018(opt.replace(/<\/?m>/g, '').replace(/^[A-D][\.\)]\s*/i, ''))),
+                    answer: bestAns !== -1 ? bestAns : 0,
+                    explanation: qObj.explanation
+                };
+            }
+            return questions;
+        }
+
+        function extractQuestions(text) {
+            const questions = [];
+            let currentQ = null;
+            let lines = text.replace(/(\s+)(\*?[A-D]\.)/g, '\n$2').split('\n');
+            for (let line of lines) {
+                line = line.trim();
+                if (!line) continue;
+                if (/^Câu\s*\d+[\.:\s]/.test(line)) {
+                    if (currentQ && currentQ.options.length >= 4) questions.push(finalizeTextQ(currentQ));
+                    if (questions.length >= 15) break;
+                    currentQ = { question: line, options: [], explanation: "", answer: -1 };
+                } else if (/^(\*?)[A-D]\./.test(line) && currentQ && currentQ.options.length < 4) {
+                    let isCorrect = line.startsWith('*');
+                    if (isCorrect) line = line.substring(1);
+                    currentQ.options.push(line);
+                    if (isCorrect) currentQ.answer = currentQ.options.length - 1;
+                } else if (currentQ && currentQ.options.length === 0) {
+                    currentQ.question += "<br>" + line;
+                } else if (currentQ && currentQ.options.length > 0) {
+                    currentQ.explanation += (currentQ.explanation ? "<br>" : "") + line;
+                }
+            }
+            if (currentQ && currentQ.options.length >= 4 && questions.length < 15) questions.push(finalizeTextQ(currentQ));
+            return questions;
+        }
+
+        function finalizeTextQ(qObj) {
+            return {
+                question: applyGDPT2018(qObj.question.replace(/^Câu\s*\d+[\.:\s]*/, '')),
+                options: qObj.options.slice(0, 4).map(opt => applyGDPT2018(opt.replace(/^[A-D]\.\s*/, ''))),
+                answer: qObj.answer === -1 ? 0 : qObj.answer,
+                explanation: qObj.explanation
+            };
+        }
+
+        function getExplanationHTML(qObj) {
+            let explText = qObj.explanation ? qObj.explanation.trim().replace(/^(Giải thích|HD|Hướng dẫn|Giải)[\s\.:]+/i, '') : "";
+            if (explText) {
+                return `<div class="ai-badge">💡 Giải thích:</div><br>${applyGDPT2018(explText)}`;
+            }
+            const correctText = qObj.options[qObj.answer];
+            return `<div class="ai-badge">🤖 AI hỗ trợ giải thích:</div><br>Đáp án chính xác là <b>${['A','B','C','D'][qObj.answer]}. ${correctText}</b>. Các em hãy ghi nhớ kiến thức trọng tâm này nhé!`;
+        }
+
+        // =========================================================================
+        // ĐIỀU HƯỚNG VAI TRÒ
+        // =========================================================================
+        window.switchRole = function(role) {
+            document.getElementById('tab-student').classList.toggle('active', role === 'student');
+            document.getElementById('tab-teacher').classList.toggle('active', role === 'teacher');
+            document.getElementById('form-student').classList.toggle('hidden', role !== 'student');
+            document.getElementById('form-teacher').classList.toggle('hidden', role !== 'teacher');
+        }
+        window.openRules = function() {
+            document.getElementById('rules-modal').classList.add('active');
+        }
+
+        // =========================================================================
+        // LUỒNG GIÁO VIÊN (MC ĐIỀU KHIỂN)
+        // =========================================================================
+        let gvRoomId = "";
+        let gvRoomState = null;
+
+        window.createRoomAsTeacher = async function() {
+            const pwd = document.getElementById('gv-pass').value;
+            if (pwd !== "12345") {
+                alert("Mật khẩu quản trị không đúng (mặc định: 12345)!");
+                return;
+            }
+            if (loadedQuestions.length !== 15) {
+                alert("Vui lòng tải lên tệp câu hỏi có đủ 15 câu trước khi tạo phòng!");
+                return;
+            }
+
+            gvRoomId = String(Math.floor(1000 + Math.random() * 9000));
+            const subject = document.getElementById('gv-subject').value.trim() || "Kiểm tra kiến thức";
+
+            const initialRoom = {
+                roomId: gvRoomId,
+                subject: subject,
+                status: "lobby", // lobby | question | revealed | finished
+                currentQ: 0,
+                questions: loadedQuestions,
+                players: {},
+                answers: {}
+            };
+
+            await RoomSync.setRoom(gvRoomId, initialRoom);
+
+            document.getElementById('screen-role').classList.add('hidden');
+            document.getElementById('screen-teacher').classList.remove('hidden');
+            document.getElementById('gv-room-pin').innerText = gvRoomId;
+            document.getElementById('gv-big-pin').innerText = gvRoomId;
+            document.getElementById('gv-subject-display').innerText = "Chuyên đề: " + subject;
+
+            renderTeacherMoneyTree();
+            RoomSync.listenRoom(gvRoomId, onTeacherRoomUpdate);
+        }
+
+        function renderTeacherMoneyTree() {
+            const list = document.getElementById('gv-money-list');
+            list.innerHTML = "";
+            stepRewards.forEach((val, idx) => {
+                const qNum = idx + 1;
+                const isSafe = (qNum === 5 || qNum === 10 || qNum === 15);
+                const div = document.createElement('div');
+                div.className = `money-level ${isSafe ? 'safe' : ''}`;
+                div.id = `gv-money-${qNum}`;
+                div.innerHTML = `<span>${qNum}. ${isSafe ? '💎' : ''}</span><span>${formatMoney(val)}</span>`;
+                list.appendChild(div);
+            });
+        }
+
+        function onTeacherRoomUpdate(room) {
+            if (!room) return;
+            gvRoomState = room;
+            const players = room.players ? Object.values(room.players) : [];
+            document.getElementById('gv-player-count').innerText = players.length;
+
+            if (room.status === "lobby") {
+                const listEl = document.getElementById('gv-student-list');
+                if (players.length === 0) {
+                    listEl.innerHTML = `<div style="color:#94a3b8; font-style:italic;">Đang chờ học sinh đăng nhập vào phòng...</div>`;
+                } else {
+                    listEl.innerHTML = players.map(p => `<div class="student-chip">👤 ${p.name} (${p.className})</div>`).join('');
+                }
+                document.getElementById('gv-mc-status').innerText = `Phòng chờ: Đã có ${players.length} học sinh sẵn sàng.`;
+                return;
+            }
+
+            // Đang trong ván chơi
+            document.getElementById('gv-lobby-area').classList.add('hidden');
+            document.getElementById('gv-question-area').classList.remove('hidden');
+
+            const qIdx = room.currentQ;
+            const qObj = room.questions[qIdx];
+            const ansMap = (room.answers && room.answers[qIdx]) ? room.answers[qIdx] : {};
+            const answeredCount = Object.keys(ansMap).length;
+
+            document.getElementById('gv-q-counter').innerText = `Câu hỏi: ${qIdx + 1}/15 — Mốc thưởng: ${formatMoney(stepRewards[qIdx])} VNĐ`;
+            document.getElementById('gv-q-level').innerText = `Mức độ: ${qObj.level || 'Tiêu chuẩn'}`;
+            document.getElementById('gv-question-text').innerHTML = qObj.question;
+
+            // Cập nhật thang điểm
+            for (let i = 1; i <= 15; i++) {
+                const el = document.getElementById(`gv-money-${i}`);
+                if (!el) continue;
+                el.classList.remove('active', 'passed');
+                if (i === qIdx + 1) el.classList.add('active');
+                else if (i < qIdx + 1) el.classList.add('passed');
+            }
+
+            // Thống kê số lượng chọn A, B, C, D
+            const counts = [0, 0, 0, 0];
+            Object.values(ansMap).forEach(choice => {
+                if (choice >= 0 && choice <= 3) counts[choice]++;
+            });
+
+            for (let i = 0; i < 4; i++) {
+                const card = document.getElementById(`gv-ans-${i}`);
+                card.querySelector('.ans-label').innerHTML = qObj.options[i];
+                const statPill = document.getElementById(`gv-stat-${i}`);
+                statPill.innerText = `${counts[i]} HS`;
+
+                if (room.status === "revealed" || room.status === "finished") {
+                    statPill.classList.remove('hidden');
+                    card.classList.toggle('correct', i === qObj.answer);
+                } else {
+                    statPill.classList.add('hidden');
+                    card.classList.remove('correct');
+                }
+            }
+
+            const btnReveal = document.getElementById('btn-reveal-answer');
+            const btnNext = document.getElementById('btn-next-question');
+
+            if (room.status === "question") {
+                document.getElementById('gv-mc-status').innerText = `⏳ Đang mở câu ${qIdx + 1}: Đã có ${answeredCount}/${players.length} học sinh trả lời.`;
+                btnReveal.classList.remove('hidden');
+                btnNext.classList.add('hidden');
+            } else if (room.status === "revealed") {
+                document.getElementById('gv-mc-status').innerText = `✅ Đã chốt câu ${qIdx + 1} (${answeredCount}/${players.length} HS trả lời).`;
+                btnReveal.classList.add('hidden');
+                btnNext.classList.remove('hidden');
+                btnNext.innerText = (qIdx < 14) ? "CÂU TIẾP THEO ❯" : "🏁 KẾT THÚC & VINH DANH";
+            } else if (room.status === "finished") {
+                document.getElementById('gv-mc-status').innerText = `🎉 Trò chơi đã kết thúc! Xem Bảng xếp hạng tổng kết.`;
+                btnReveal.classList.add('hidden');
+                btnNext.classList.add('hidden');
+            }
+        }
+
+        function teacherStartGame() {
+            playAudio(questionSound);
+            RoomSync.updateRoom(gvRoomId, { status: "question", currentQ: 0 });
+        }
+
+        function teacherRevealAndExplain() {
+            if (!gvRoomState) return;
+            questionSound.pause();
+            playAudio(correctSound);
+
+            const qIdx = gvRoomState.currentQ;
+            const qObj = gvRoomState.questions[qIdx];
+
+            RoomSync.updateRoom(gvRoomId, { status: "revealed" });
+
+            // Mở popup giải thích trên màn hình lớn cho cả lớp xem
+            document.getElementById('modal-expl-title').innerText = `✅ ĐÁP ÁN ĐÚNG: ${['A','B','C','D'][qObj.answer]}`;
+            document.getElementById('modal-expl-body').innerHTML = getExplanationHTML(qObj);
+            const modalNextBtn = document.getElementById('modal-btn-next');
+            modalNextBtn.classList.remove('hidden');
+            modalNextBtn.innerText = (qIdx < 14) ? "CÂU TIẾP THEO ❯" : "🏁 KẾT THÚC & XEM BXH";
+            document.getElementById('explanation-modal').classList.add('active');
+        }
+
+        function closeExplanationModal() {
+            document.getElementById('explanation-modal').classList.remove('active');
+        }
+
+        function teacherNextQuestion() {
+            if (!gvRoomState) return;
+            const nextIdx = gvRoomState.currentQ + 1;
+            if (nextIdx < 15) {
+                playAudio(questionSound);
+                RoomSync.updateRoom(gvRoomId, { status: "question", currentQ: nextIdx });
+            } else {
+                playAudio(winSound);
+                RoomSync.updateRoom(gvRoomId, { status: "finished" });
+                openTeacherLeaderboard();
+            }
+        }
+
+        function openTeacherLeaderboard() {
+            const state = gvRoomState || stRoomState;
+            const tbody = document.getElementById('lb-tbody');
+            tbody.innerHTML = "";
+            if (!state || !state.players) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">Chưa có dữ liệu người chơi</td></tr>`;
+            } else {
+                const list = Object.values(state.players).sort((a, b) => (b.money - a.money) || (b.correct - a.correct));
+                list.forEach((p, idx) => {
+                    const tr = document.createElement('tr');
+                    if (stPlayerId && p.id === stPlayerId) {
+                        tr.style.background = "rgba(255, 202, 40, 0.22)";
+                    }
+                    tr.innerHTML = `
+                        <td style="font-weight:bold; color:var(--gold);">#${idx + 1}</td>
+                        <td><b>${p.name}</b></td>
+                        <td>${p.className}</td>
+                        <td style="color:#4ade80; font-weight:bold;">${p.correct || 0}/15</td>
+                        <td style="color:var(--gold); font-weight:bold;">${formatMoney(p.money || 0)} VNĐ</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+            document.getElementById('leaderboard-modal').classList.add('active');
+        }
+
+        // =========================================================================
+        // LUỒNG HỌC SINH (ĐĂNG NHẬP MÁY RIÊNG & CHƠI)
+        // =========================================================================
+        let stRoomId = "";
+        let stPlayerId = "";
+        let stRoomState = null;
+        let stLastRenderedQ = -1;
+        let stLastRenderedStatus = "";
+        let stUsed5050 = false;
+        let stUsedHint = false;
+
+        window.joinRoomAsStudent = async function() {
+            const code = document.getElementById('st-room-code').value.trim();
+            const name = document.getElementById('st-name').value.trim();
+            const cls = document.getElementById('st-class').value.trim();
+
+            if (!code || !name || !cls) {
+                alert("Vui lòng nhập đầy đủ Mã phòng, Họ tên và Lớp!");
+                return;
+            }
+
+            let room = await RoomSync.getRoomOnce(code);
+            if (!room && !firebaseReady) {
+                room = readLocalRoom(code);
+            }
+
+            if (!room) {
+                if (!firebaseReady) {
+                    alert("Không tìm thấy phòng " + code + " trên thiết bị này vì trang đang ở chế độ Trình duyệt / Mạng cục bộ (chưa cấu hình Firebase). Hãy bấm nút '⚙️ Cấu hình Firebase / Đồng bộ máy khác' ở màn hình chính để kết nối nhiều máy qua Internet.");
+                } else {
+                    alert("Không tìm thấy mã phòng " + code + " trên máy chủ! Hãy kiểm tra lại mã phòng do giáo viên chiếu, cấu hình databaseURL và Rules (.read / .write) trên Firebase Realtime Database.");
+                }
+                return;
+            }
+
+            stRoomId = code;
+            stPlayerId = makeSafePlayerKey(name, cls);
+
+            await RoomSync.registerPlayer(stRoomId, stPlayerId, {
+                id: stPlayerId,
+                name: name,
+                className: cls,
+                correct: 0,
+                money: 0
+            });
+
+            document.getElementById('screen-role').classList.add('hidden');
+            document.getElementById('screen-student').classList.remove('hidden');
+            document.getElementById('st-header-name').innerText = `👤 ${name} (${cls})`;
+            document.getElementById('st-header-room').innerText = `Phòng: ${stRoomId}`;
+
+            RoomSync.listenRoom(stRoomId, onStudentRoomUpdate);
+        }
+
+        function onStudentRoomUpdate(room) {
+            if (!room) return;
+            stRoomState = room;
+            const me = (room.players && room.players[stPlayerId]) ? room.players[stPlayerId] : { correct: 0, money: 0 };
+            document.getElementById('st-header-money').innerText = `${formatMoney(me.money)} VNĐ`;
+
+            const waitView = document.getElementById('st-waiting-view');
+            const playView = document.getElementById('st-play-view');
+            const endView = document.getElementById('st-end-view');
+
+            if (room.status === "lobby") {
+                waitView.classList.remove('hidden');
+                playView.classList.add('hidden');
+                endView.classList.add('hidden');
+                return;
+            }
+
+            if (room.status === "finished") {
+                waitView.classList.add('hidden');
+                playView.classList.add('hidden');
+                endView.classList.remove('hidden');
+                document.getElementById('st-final-correct').innerText = `${me.correct || 0}/15`;
+                document.getElementById('st-final-money').innerText = `${formatMoney(me.money || 0)} VNĐ`;
+                return;
+            }
+
+            // Đang chơi câu hỏi (question hoặc revealed)
+            waitView.classList.add('hidden');
+            endView.classList.add('hidden');
+            playView.classList.remove('hidden');
+
+            const qIdx = room.currentQ;
+            const qObj = room.questions[qIdx];
+            const myChoice = (room.answers && room.answers[qIdx] && room.answers[qIdx][stPlayerId] !== undefined)
+                ? room.answers[qIdx][stPlayerId] : null;
+
+            // Khi chuyển sang câu mới -> mở lại các nút lựa chọn
+            if (stLastRenderedQ !== qIdx) {
+                stLastRenderedQ = qIdx;
+                document.getElementById('st-q-num').innerText = `Câu ${qIdx + 1}/15`;
+                document.getElementById('st-q-reward').innerText = `+${formatMoney(stepRewards[qIdx])} VNĐ`;
+                document.getElementById('st-question-text').innerHTML = qObj.question;
+
+                for (let i = 0; i < 4; i++) {
+                    const btn = document.getElementById(`st-opt-${i}`);
+                    btn.className = 'st-opt-btn';
+                    btn.disabled = false;
+                    btn.querySelector('.opt-text').innerHTML = qObj.options[i];
+                }
+                const banner = document.getElementById('st-feedback-banner');
+                banner.classList.add('hidden');
+                banner.innerHTML = "";
+            }
+
+            // Nếu học sinh đã chọn đáp án khi đang mở câu hỏi -> khóa nút & báo chờ GV
+            if (room.status === "question" && myChoice !== null) {
+                for (let i = 0; i < 4; i++) {
+                    const btn = document.getElementById(`st-opt-${i}`);
+                    btn.disabled = true;
+                    btn.classList.toggle('chosen', i === myChoice);
+                }
+                const banner = document.getElementById('st-feedback-banner');
+                banner.classList.remove('hidden');
+                banner.style.background = "rgba(0, 136, 255, 0.2)";
+                banner.style.border = "1px solid var(--blue-border)";
+                banner.innerHTML = `🔒 Bạn đã chọn phương án <b>${['A','B','C','D'][myChoice]}</b>. Đang chờ Giáo viên chốt đáp án...`;
+            }
+
+            // Khi Giáo viên bấm Chốt đáp án & Giải thích
+            if (room.status === "revealed" && stLastRenderedStatus !== `revealed_${qIdx}`) {
+                stLastRenderedStatus = `revealed_${qIdx}`;
+                for (let i = 0; i < 4; i++) {
+                    const btn = document.getElementById(`st-opt-${i}`);
+                    btn.disabled = true;
+                    btn.classList.remove('chosen', 'eliminated');
+                    if (i === qObj.answer) btn.classList.add('correct');
+                    else if (i === myChoice && myChoice !== qObj.answer) btn.classList.add('wrong');
+                }
+
+                const banner = document.getElementById('st-feedback-banner');
+                banner.classList.remove('hidden');
+                if (myChoice === qObj.answer) {
+                    banner.style.background = "rgba(40, 167, 69, 0.25)";
+                    banner.style.border = "1px solid #4ade80";
+                    banner.innerHTML = `🎉 <b>CHÍNH XÁC!</b> Bạn nhận được <b>+${formatMoney(stepRewards[qIdx])} VNĐ</b>.<br><div style="text-align:left; margin-top:8px; font-size:0.98rem;">${getExplanationHTML(qObj)}</div>`;
+                } else if (myChoice === null) {
+                    banner.style.background = "rgba(255, 193, 7, 0.2)";
+                    banner.style.border = "1px solid var(--gold)";
+                    banner.innerHTML = `⏰ Bạn chưa kịp chọn đáp án! Đáp án đúng là <b>${['A','B','C','D'][qObj.answer]}</b>.<br><div style="text-align:left; margin-top:8px; font-size:0.98rem;">${getExplanationHTML(qObj)}</div>`;
+                } else {
+                    banner.style.background = "rgba(220, 53, 69, 0.25)";
+                    banner.style.border = "1px solid #f87171";
+                    banner.innerHTML = `❌ <b>CHƯA CHÍNH XÁC!</b> Bạn vẫn giữ nguyên tiền thưởng và tiếp tục câu sau.<br><div style="text-align:left; margin-top:8px; font-size:0.98rem;">${getExplanationHTML(qObj)}</div>`;
+                }
+            }
+        }
+
+        async function studentSubmitAnswer(choiceIdx) {
+            if (!stRoomState || stRoomState.status !== "question") return;
+            const qIdx = stRoomState.currentQ;
+            if (stRoomState.answers && stRoomState.answers[qIdx] && stRoomState.answers[qIdx][stPlayerId] !== undefined) return;
+
+            // Khóa ngay trên giao diện trước khi chờ mạng
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`st-opt-${i}`);
+                btn.disabled = true;
+                btn.classList.toggle('chosen', i === choiceIdx);
+            }
+
+            await RoomSync.submitAnswer(stRoomId, qIdx, stPlayerId, choiceIdx, stepRewards[qIdx]);
+        }
+
+        function studentUse5050() {
+            if (stUsed5050 || !stRoomState || stRoomState.status !== "question") return;
+            const qIdx = stRoomState.currentQ;
+            if (stRoomState.answers && stRoomState.answers[qIdx] && stRoomState.answers[qIdx][stPlayerId] !== undefined) return;
+
+            stUsed5050 = true;
+            document.getElementById('st-btn-5050').classList.add('used');
+            const ans = stRoomState.questions[qIdx].answer;
+            const wrongs = [0, 1, 2, 3].filter(i => i !== ans).sort(() => Math.random() - 0.5);
+            document.getElementById(`st-opt-${wrongs[0]}`).classList.add('eliminated');
+            document.getElementById(`st-opt-${wrongs[1]}`).classList.add('eliminated');
+        }
+
+        function studentUseHint() {
+            if (stUsedHint || !stRoomState || stRoomState.status !== "question") return;
+            stUsedHint = true;
+            document.getElementById('st-btn-hint').classList.add('used');
+            const ansLetter = ['A', 'B', 'C', 'D'][stRoomState.questions[stRoomState.currentQ].answer];
+            alert(`💡 Gợi ý trợ giúp: Hãy chú ý kỹ phương án ${ansLetter}!`);
+        }
+    </script>
+</body>
+</html>
